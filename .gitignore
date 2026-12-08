@@ -1,0 +1,11 @@
+.venv/
+.cache/
+__pycache__/
+*.pyc
+.pytest_cache/
+out/
+
+# Документы ЕИСЖС не храним в репозитории: скачиваются вручную, см. README
+data/
+*.pdf
+*.zip
