@@ -120,6 +120,8 @@ def to_pairs(lines: list[Line]) -> list[Pair]:
 
 def norm_label(s: str) -> str:
     s = s.lower().replace("ё", "е")
+    # перенос внутри слова, оставленный генератором PDF: «техничес‐ кие» → «технические»
+    s = re.sub(r"(\w)[-‐]\s+(\w)", r"\1\2", s)
     s = re.sub(r"[-‐–]", "", s)
     s = re.sub(r"\s+", " ", s)
     return s.strip()
