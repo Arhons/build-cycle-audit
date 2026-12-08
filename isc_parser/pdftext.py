@@ -149,3 +149,33 @@ def extract_lines_cached(pdf_path: str, cache_dir: str | None) -> list[Line]:
     with open(path, "w", encoding="utf-8") as f:
         json.dump([l.__dict__ for l in lines], f, ensure_ascii=False)
     return lines
+
+
+# --- Фикстуры: извлечённый текст в сжатом виде, чтобы тесты шли без PDF (в CI) ---
+
+def save_lines_gz(lines: list[Line], path: str, *, source_file: str, sha256: str) -> None:
+    import gzip
+    import json
+    import os
+
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    data = {
+        "source_file": source_file,
+        "sha256": sha256,
+        "extract_version": EXTRACT_VERSION,
+        "lines": [l.__dict__ for l in lines],
+    }
+    # mtime=0 — одинаковые байты при пересборке, без лишних диффов в git
+    with open(path, "wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", mtime=0) as f:
+        f.write(json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+
+
+def load_lines_gz(path: str) -> tuple[list[Line], dict]:
+    """Строки и метаданные (source_file, sha256, extract_version)."""
+    import gzip
+    import json
+
+    with gzip.open(path, "rt", encoding="utf-8") as f:
+        data = json.load(f)
+    lines = [Line(**d) for d in data.pop("lines")]
+    return lines, data
