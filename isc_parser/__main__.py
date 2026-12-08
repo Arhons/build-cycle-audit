@@ -1,13 +1,16 @@
 """Командная строка.
 
     python -m isc_parser declaration ПУТЬ.pdf [-o out.json] [--cache .cache]
+    python -m isc_parser fixture ПУТЬ.pdf -o tests/fixtures/<карточка>/<имя>.lines.json.gz
 """
 import argparse
+import hashlib
 import json
+import os
 import sys
 
 from .declaration import parse_declaration
-from .pdftext import extract_lines_cached
+from .pdftext import extract_lines_cached, save_lines_gz
 
 
 def main(argv=None) -> int:
@@ -17,8 +20,20 @@ def main(argv=None) -> int:
     d.add_argument("pdf")
     d.add_argument("-o", "--out", help="куда записать JSON (по умолчанию — stdout)")
     d.add_argument("--cache", default=".cache", help="папка кэша извлечённого текста ('' — без кэша)")
+    fx = sub.add_parser("fixture", help="сохранить извлечённый текст PDF как фикстуру для тестов")
+    fx.add_argument("pdf")
+    fx.add_argument("-o", "--out", required=True, help="путь .lines.json.gz")
+    fx.add_argument("--cache", default=".cache")
     args = ap.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8")
+
+    if args.cmd == "fixture":
+        with open(args.pdf, "rb") as f:
+            sha = hashlib.sha256(f.read()).hexdigest()
+        lines = extract_lines_cached(args.pdf, args.cache or None)
+        save_lines_gz(lines, args.out, source_file=os.path.basename(args.pdf), sha256=sha)
+        print(f"{args.pdf}: строк {len(lines)} → {args.out} ({os.path.getsize(args.out) // 1024} КБ)")
+        return 0
 
     lines = extract_lines_cached(args.pdf, args.cache or None)
     result = parse_declaration(args.pdf, lines)

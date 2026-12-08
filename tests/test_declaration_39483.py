@@ -5,6 +5,12 @@
 «экспертиза проектов» без «строительных» у корпуса 3) — это данные документа, парсер их
 воспроизводит как есть.
 
+Тесты идут по фикстурам — тексту, заранее извлечённому из PDF (tests/fixtures/39483/),
+поэтому сами PDF для них не нужны (так работает CI). Если PDF лежат в data/39483,
+дополнительно проверяется, что фикстуры совпадают со свежим извлечением.
+После изменений в pdftext.py фикстуры пересобираются:
+    .venv/Scripts/python -m isc_parser fixture data/39483/<файл>.pdf -o tests/fixtures/39483/<файл>.lines.json.gz
+
 Запуск: .venv/Scripts/python -m pytest -q
 """
 import os
@@ -12,29 +18,51 @@ import os
 import pytest
 
 from isc_parser.declaration import parse_declaration
-from isc_parser.pdftext import extract_lines_cached
+from isc_parser.pdftext import EXTRACT_VERSION, extract_lines_cached, load_lines_gz
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "data", "39483")
+FIXTURES = os.path.join(ROOT, "tests", "fixtures", "39483")
 CACHE = os.path.join(ROOT, ".cache")
-V2024 = os.path.join(DATA, "декларация_77-002214_2024-06-27.pdf")
-V2021 = os.path.join(DATA, "декларация_77-002214_2021-03-26_первая.pdf")
+NAMES = {
+    "2024": "декларация_77-002214_2024-06-27",
+    "2021": "декларация_77-002214_2021-03-26_первая",
+}
 
-pytestmark = pytest.mark.skipif(not os.path.exists(V2024), reason="нет PDF декларации в data/39483")
+
+def _fixture(key):
+    return load_lines_gz(os.path.join(FIXTURES, NAMES[key] + ".lines.json.gz"))
 
 
-def _parse(path):
-    return parse_declaration(path, extract_lines_cached(path, CACHE))
+def _parse(key):
+    lines, meta = _fixture(key)
+    return parse_declaration(os.path.join(DATA, NAMES[key] + ".pdf"), lines, sha256=meta["sha256"])
 
 
 @pytest.fixture(scope="module")
 def d24():
-    return _parse(V2024)
+    return _parse("2024")
 
 
 @pytest.fixture(scope="module")
 def d21():
-    return _parse(V2021)
+    return _parse("2021")
+
+
+@pytest.mark.parametrize("key", NAMES)
+def test_fixture_extract_version(key):
+    """Фикстура собрана текущей версией извлечения текста — иначе её надо пересобрать."""
+    assert _fixture(key)[1]["extract_version"] == EXTRACT_VERSION
+
+
+@pytest.mark.parametrize("key", NAMES)
+def test_fixture_matches_pdf(key):
+    pdf = os.path.join(DATA, NAMES[key] + ".pdf")
+    if not os.path.exists(pdf):
+        pytest.skip("нет PDF в data/39483 — сверка фикстуры с PDF пропущена")
+    lines, meta = _fixture(key)
+    assert parse_declaration(pdf, extract_lines_cached(pdf, CACHE))["source"]["sha256"] == meta["sha256"]
+    assert extract_lines_cached(pdf, CACHE) == lines
 
 
 def korpus(d, k):

@@ -384,7 +384,9 @@ def _header(lines: list[Line]) -> dict:
     return out
 
 
-def parse_declaration(pdf_path: str, lines: list[Line] | None = None) -> dict:
+def parse_declaration(pdf_path: str, lines: list[Line] | None = None, sha256: str | None = None) -> dict:
+    """Разбор декларации. lines и sha256 можно передать готовыми (из кэша или фикстуры),
+    тогда сам PDF не нужен."""
     if lines is None:
         lines = extract_lines(pdf_path)
     pairs = to_pairs(lines)
@@ -438,13 +440,14 @@ def parse_declaration(pdf_path: str, lines: list[Line] | None = None) -> dict:
                 obj[grp] = fin
         objects.append(obj)
 
-    with open(pdf_path, "rb") as f:
-        sha = hashlib.sha256(f.read()).hexdigest()
+    if sha256 is None:
+        with open(pdf_path, "rb") as f:
+            sha256 = hashlib.sha256(f.read()).hexdigest()
 
     return {
         "source": {
             "file": pdf_path.replace("\\", "/").split("/")[-1],
-            "sha256": sha,
+            "sha256": sha256,
             "pages": max((l.page for l in lines), default=0),
             "parser": f"isc_parser.declaration {PARSER_VERSION}",
         },
