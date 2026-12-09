@@ -51,11 +51,16 @@ def days(a: str | None, b: str | None) -> int | None:
     return (_d(b) - _d(a)).days if a and b else None
 
 
+# нерабочие праздничные дни по ст. 112 ТК РФ (месяц, день); переносы выходных не учитываются
+HOLIDAYS = {(1, d) for d in range(1, 9)} | {(2, 23), (3, 8), (5, 1), (5, 9), (6, 12), (11, 4)}
+
+
 def workdays(a: str | None, b: str | None) -> int | None:
-    """Рабочие дни от a до b без учёта праздников."""
+    """Рабочие дни от a до b: без выходных и праздников ст. 112 ТК РФ, без переносов."""
     if not (a and b):
         return None
-    return sum((_d(a) + timedelta(i)).weekday() < 5 for i in range(days(a, b)))
+    ds = (_d(a) + timedelta(i) for i in range(days(a, b)))
+    return sum(x.weekday() < 5 and (x.month, x.day) not in HOLIDAYS for x in ds)
 
 
 def dmy_to_iso(s: str | None) -> str | None:
@@ -200,7 +205,9 @@ def house_record(card: str, manifest: dict, decl_first: dict | None, decl_last: 
     ms = {"земля": r["land"], "ГПЗУ": g, "ТУ": r["tu_first"], "экспертиза": r["exp_first"], "РНС": r["rns"],
           "начало СМР": r["start"], "1-я декларация": r["first_decl"], "РНВ": r["rnv"]}
     seq = [(n, ms[n]) for n in ORDER if ms[n]]
-    gz_prior = (gz.get("applicant") or "").startswith("физическое лицо")
+    # ГПЗУ получено не застройщиком: прежним владельцем-физлицом или тем, кто указан в prior_holder
+    # (собственник участка до торгов, материнская компания группы)
+    gz_prior = (gz.get("applicant") or "").startswith("физическое лицо") or bool(gz.get("prior_holder"))
     for (n1, d1), (n2, d2) in zip(seq, seq[1:]):
         hi2 = r["start_to"] if n2 == "начало СМР" else d2   # неточная дата начала — сравниваем по концу периода
         if hi2 < d1:
@@ -218,7 +225,9 @@ def house_record(card: str, manifest: dict, decl_first: dict | None, decl_last: 
     if gz_wd is not None and gz_wd > GPZU_NORM_WORKDAYS:
         flags.append(f"ГПЗУ выдано за {gz_wd} рабочих дней при нормативе {GPZU_NORM_WORKDAYS}")
     if gz_prior:
-        explained.append(f"ГПЗУ ({gz['issued']}) получено прежним владельцем участка, до договора застройщика на землю")
+        when = gz.get("issued") or (f"заявление {gz['applied']}" if gz.get("applied") else "дата не прочитана")
+        who = f"не застройщиком ({gz['prior_holder']})" if gz.get("prior_holder") else "прежним владельцем участка"
+        explained.append(f"ГПЗУ ({when}) получено {who}, до договора застройщика на землю")
     if r["tu_first"] and r["rns"] and r["tu_first"] > r["rns"]:
         flags.append(f"ТУ ({r['tu_first']}) получены после РНС — по схеме ТУ до проектирования")
     if r["tu_first"] and r["exp_first"] and r["tu_first"] > r["exp_first"]:
