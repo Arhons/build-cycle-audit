@@ -108,7 +108,7 @@ REAL = {
 def test_real_pdfs(rel):
     path = os.path.join(ROOT, "data", *rel.split("/"))
     if not real_pdf(path):
-        pytest.skip("нет PDF в data/ (или не скачаны из LFS)")
+        pytest.skip("нет PDF в data/")
     r = parse_gpzu(path, cache_dir=os.path.join(ROOT, ".cache"))
     if r["source"]["needs_ocr"]:
         pytest.skip("скан, нет Tesseract")
