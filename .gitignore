@@ -14,3 +14,7 @@ reports/
 # Документы ЕИСЖС (PDF, архивы) скачиваются вручную, в репозиторий не входят; разметка data/*.json — входит
 *.pdf
 *.zip
+
+# Личные заметки и настройки Claude Code (CLAUDE.md и .claude/settings.json — общие, в git)
+CLAUDE.local.md
+.claude/settings.local.json

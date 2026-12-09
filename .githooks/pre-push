@@ -1,0 +1,7 @@
+#!/bin/sh
+# Не пускает в публичный репозиторий значения целевой схемы ИСЦ (см. tools/check_scheme_leak.py).
+# Включение после клонирования: git config core.hooksPath .githooks
+PY=.venv/Scripts/python.exe
+[ -x "$PY" ] || PY=.venv/bin/python
+[ -x "$PY" ] || PY=python
+exec "$PY" tools/check_scheme_leak.py --pre-push "$@"
