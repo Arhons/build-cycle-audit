@@ -10,6 +10,7 @@ import os
 import pytest
 
 from isc_parser.gpzu import parse_gpzu, parse_gpzu_pages
+from pdfs import real_pdf
 
 MOSCOW = """Градостроительный план земельного участка
 № Р Ф - 7 7 - 4 - 5 3 - 3 - 6 3 - 2 0 2 1 - 5 1 7 1
@@ -106,7 +107,7 @@ REAL = {
 @pytest.mark.parametrize("rel", sorted(REAL))
 def test_real_pdfs(rel):
     path = os.path.join(ROOT, "data", *rel.split("/"))
-    if not os.path.exists(path):
+    if not real_pdf(path):
         pytest.skip("нет PDF в data/")
     r = parse_gpzu(path, cache_dir=os.path.join(ROOT, ".cache"))
     if r["source"]["needs_ocr"]:

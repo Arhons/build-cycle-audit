@@ -9,6 +9,7 @@ import os
 import pytest
 
 from isc_parser.notice import parse_notice, parse_notice_text, parse_term
+from pdfs import real_pdf
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -185,7 +186,7 @@ def test_reverse_order_and_other_document():
 
 # --- реальные PDF (если лежат в data/) ---
 
-NOTICES = sorted(glob.glob(os.path.join(ROOT, "data", "*", "извещение*.pdf")))
+NOTICES = sorted(p for p in glob.glob(os.path.join(ROOT, "data", "*", "извещение*.pdf")) if real_pdf(p))
 # Сканы: значения сверены 09.12.2026 с изображением страниц (ручная разметка + проверка того,
 # что нашёл OCR). Дата извещения 52176 вписана от руки («11»), OCR читает «7» — не проверяется.
 SCANS = {
