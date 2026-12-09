@@ -102,7 +102,8 @@ def _fees(o: dict) -> float | None:
 def _start(notice: dict | None, manual: dict) -> tuple[str | None, str | None, str | None, str]:
     """Начало стройки: разобранное извещение, иначе ручная разметка (дата, месяц или квартал)."""
     from .notice import parse_term
-    if notice and not notice.get("needs_ocr") and notice.get("start"):
+    # дата начала не прочитана (рукопись, мусор OCR) — берём ручную разметку
+    if notice and not notice.get("needs_ocr") and (notice.get("start") or {}).get("date"):
         s = notice["start"]
         return s["date"], s["precision"], s["date_to"], "notice"
     raw = manual.get("start")

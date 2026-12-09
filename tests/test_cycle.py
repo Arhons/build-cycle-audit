@@ -58,6 +58,14 @@ def test_notice_overrides_manual_and_earlier_rns():
     assert any("РНС переоформлялось" in f for f in r["flags"])
 
 
+def test_unread_notice_start_falls_back_to_manual():
+    """Извещение разобрано, но дата начала не прочитана (рукопись) — берём ручную разметку (52805)."""
+    d = decl(rns="2022-05-01")
+    notice = {"needs_ocr": False, "start": {"raw": "24 Os, ZOZ3", "date": None, "precision": None, "date_to": None}}
+    r = cycle.house_record("1", MAN, d, d, notice=notice, notice_manual={"start": "24.05.2022"})
+    assert r["start"]["source"] == "manual" and r["start"]["date"] == "2022-05-24"
+
+
 def test_land_after_rns_is_dropped_and_flagged():
     d = decl(land="2023-01-01")
     r = cycle.house_record("1", MAN, d, d)
