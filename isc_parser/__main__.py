@@ -1,7 +1,7 @@
 """Командная строка.
 
     python -m isc_parser declaration ПУТЬ.pdf [-o out.json] [--cache .cache]
-    python -m isc_parser notice ПУТЬ.pdf [-o out.json]
+    python -m isc_parser notice ПУТЬ.pdf [-o out.json] [--ocr auto|never]
     python -m isc_parser gpzu ПУТЬ.pdf [-o out.json] [--ocr auto|always|never]
     python -m isc_parser egrz --decl first.json --decl last.json [-o out.json]
     python -m isc_parser egrz --inn 2311318262 --cad 23:43:0106012:593 --number 23-2-1-2-056392-2023
@@ -39,6 +39,8 @@ def main(argv=None) -> int:
     nt = sub.add_parser("notice", help="разобрать извещение о начале строительства")
     nt.add_argument("pdf")
     nt.add_argument("-o", "--out", help="куда записать JSON (по умолчанию — stdout)")
+    nt.add_argument("--ocr", default="auto", choices=["auto", "never"], help="распознавать сканы (по умолчанию — да)")
+    nt.add_argument("--cache", default=".cache")
     g = sub.add_parser("gpzu", help="разобрать ГПЗУ (сканы — через OCR)")
     g.add_argument("pdf")
     g.add_argument("-o", "--out")
@@ -64,7 +66,10 @@ def main(argv=None) -> int:
     sys.stdout.reconfigure(encoding="utf-8")
 
     if args.cmd == "notice":
-        text = json.dumps(parse_notice(args.pdf), ensure_ascii=False, indent=2)
+        r = parse_notice(args.pdf, ocr=args.ocr, cache_dir=args.cache or None)
+        if r["needs_ocr"]:
+            print("внимание: скан не распознан — нет Tesseract с моделью rus (см. README)", file=sys.stderr)
+        text = json.dumps(r, ensure_ascii=False, indent=2)
         if args.out:
             with open(args.out, "w", encoding="utf-8") as f:
                 f.write(text)
