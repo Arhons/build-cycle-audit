@@ -18,5 +18,7 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
+      - name: Tesseract OCR (rus) для тестов распознавания сканов
+        run: sudo apt-get update -q && sudo apt-get install -y -q tesseract-ocr tesseract-ocr-rus fonts-dejavu-core
       - run: pip install -r requirements.txt
       - run: python -m pytest -q -rs
