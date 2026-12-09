@@ -158,3 +158,11 @@ data/39483/декларация_77-002214_2021-03-26_первая.pdf # перв
 ## Разработка
 
 Правила веток, коммитов и pull request — в [CONTRIBUTING.md](CONTRIBUTING.md).
+
+После клонирования включите проверку перед пушем — она не пускает в репозиторий значения целевой схемы ИСЦ (`tools/check_scheme_leak.py`, схему читает из локальной `private/`):
+
+```powershell
+git config core.hooksPath .githooks
+```
+
+Для Claude Code: заметки по проекту — [CLAUDE.md](CLAUDE.md), разрешения — `.claude/settings.json`, процедура добавления дома в выборку — скилл `.claude/skills/add-house`.
