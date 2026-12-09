@@ -121,6 +121,22 @@ def test_gpzu_by_previous_owner_is_explained():
     assert not any("раньше, чем земля" in f for f in r["flags"])
 
 
+def test_gpzu_by_land_owner_or_group_is_explained():
+    d = decl(land="2020-12-21", rns="2021-11-11")
+    r = cycle.house_record("1", MAN, d, d, gpzu={"applied": "2020-03-06", "issued": "2020-03-25",
+                                                  "applicant": "Департамент земельных отношений",
+                                                  "prior_holder": "собственник участка до торгов"})
+    assert not any("раньше, чем земля" in f for f in r["flags"])
+    assert "ГПЗУ (2020-03-25) получено не застройщиком (собственник участка до торгов), "            "до договора застройщика на землю" in r["explained"]
+
+
+def test_gpzu_prior_owner_without_issue_date():
+    d = decl(land="2020-11-30", rns="2021-09-28")
+    r = cycle.house_record("1", MAN, d, d, gpzu={"applied": "2018-02-16", "issued": None,
+                                                  "applicant": "физическое лицо (прежний владелец участка)"})
+    assert any(e.startswith("ГПЗУ (заявление 2018-02-16) получено прежним владельцем") for e in r["explained"])
+
+
 def test_cadastre_measured():
     d = decl()
     cad = {"status": "measured", "registered": "2025-02-21",
@@ -174,6 +190,8 @@ def test_compare_with_scheme_file():
 
 def test_workdays_and_helpers():
     assert cycle.workdays("2020-11-19", "2020-11-25") == 4
+    assert cycle.workdays("2022-12-30", "2023-01-20") == 10     # новогодние каникулы 1–8 января
+    assert cycle.workdays("2023-11-01", "2023-11-08") == 5      # 4 ноября — суббота, перенос на 6-е не учитывается
     assert cycle.quarter_end("2024-Q4") == "2024-12-31"
     assert cycle.dmy_to_iso("RU 66-41 от 07.02.2023") == "2023-02-07"
 

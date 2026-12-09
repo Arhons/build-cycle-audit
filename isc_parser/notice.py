@@ -153,6 +153,8 @@ EXPERTISE_NO = re.compile(r"(?:№\s*)?(" + EXP_NUM + r")\s*,?\s*(?:от|выд�
 EXPERTISE_REV = re.compile(DATE_NUM.pattern.join([r"от\s*", r"\s*(?:г\.?)?\s*,?\s*№\s*(" + EXP_NUM + r")(?=\s*(?:[,;.)]|выдан|утвержд|$))"]))
 # форматы номеров заключений: с 2019 г. — 77-2-1-3-000961-2021, раньше — 66-2-1-3-0046-18
 EXP_VALID = re.compile(r"\d{2}-\d-\d-\d-(?:\d{6}-\d{4}|\d{4}-\d{2})")
+# номер без «№»: «…строительства: 16-519-89-2023 от 25.12.2023» — только в разделе о разрешении
+PERMIT_BARE = re.compile(r"(?<![\w\-])((?:RU\s*)?\d{2}-[\dA-ZА-Я\-]*\d)\s+от\s+", re.I)
 PERMIT_REV = re.compile(DATE_NUM.pattern.join([r"от\s*", r"\s*(?:г\.?)?\s*,?\s*№\s*((?:RU\s*)?[\dA-ZА-Я][\w\-/]*\d)"]))
 
 
@@ -210,6 +212,8 @@ def parse_notice_text(text: str, ocr: bool = False) -> dict[str, Any]:
             permit["issue_date"] = _date_after(body, m.end())
         elif r:
             permit["number"], permit["issue_date"] = r[4], f"{r[3]}-{r[2]}-{r[1]}"
+        elif b := PERMIT_BARE.search(body):
+            permit["number"], permit["issue_date"] = b[1], _date_after(body, b.end())
         m = re.search(r"[Сс]рок действия\s*[—–-]?\s*(?:до\s*)?" + DATE_NUM.pattern, body)
         if m:
             permit["valid_until"] = f"{m[3]}-{m[2]}-{m[1]}"
