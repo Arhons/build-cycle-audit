@@ -7,6 +7,8 @@
     python -m isc_parser egrz --inn 2311318262 --cad 23:43:0106012:593 --number 23-2-1-2-056392-2023
     python -m isc_parser ocr ПУТЬ.pdf [--pages 1,2] [-o out.txt]
     python -m isc_parser fixture ПУТЬ.pdf -o tests/fixtures/<карточка>/<имя>.lines.json.gz
+    python -m isc_parser cycle 49833 [49640 …] | --all [--data data] [--decl-dir out/sample]
+                               [--scheme ПУТЬ.json] [--online] [-o out.json]
 """
 import argparse
 import hashlib
@@ -27,6 +29,42 @@ def _write(obj, out: str | None, summary: str) -> None:
         print(f"{summary} → {out}")
     else:
         print(text)
+
+
+def _cycle(args, ap) -> int:
+    from .cycle import compare, load_house, load_manifest, summarize
+    man = load_manifest(os.path.join(args.data, "manifest.jsonl"))
+    cards = sorted(man, key=lambda c: (man[c].get("region", ""), c)) if args.all else args.cards
+    if not cards:
+        ap.error("cycle: нужны номера карточек или --all")
+    unknown = [c for c in cards if c not in man]
+    if unknown:
+        ap.error("cycle: нет в manifest.jsonl: " + ", ".join(unknown))
+    scheme = None
+    if args.scheme:
+        with open(args.scheme, encoding="utf-8") as f:
+            scheme = json.load(f)
+    houses = []
+    for c in cards:
+        h = load_house(c, args.data, args.decl_dir, cache_dir=args.cache or None, ocr=args.ocr,
+                       online=args.online, manifest=man)
+        houses.append(compare(h, scheme) if scheme else h)
+    res = {"houses": houses, "summary": summarize(houses)}
+    lines = []
+    for h in houses:
+        segs = ", ".join(f"{s['label']} {s['fact']}" + (f" ({s['delta']:+d})" if s.get("delta") is not None else "")
+                         for s in h["segments"].values() if s["fact"] is not None)
+        lines.append(f"{h['id']} {h['region']}: {segs or 'отрезков нет'}; сигналов {len(h['flags'])}")
+    for s in res["summary"]["segments"].values():
+        lines.append(f"  {s['label']}: n={s['n']} медиана={s['median']:g} ({s['min']}…{s['max']})")
+    text = "\n".join(lines)
+    if args.out:
+        with open(args.out, "w", encoding="utf-8") as f:
+            json.dump(res, f, ensure_ascii=False, indent=1)
+        print(text + f"\n→ {args.out}")
+    else:
+        print(json.dumps(res, ensure_ascii=False, indent=1))
+    return 0
 
 
 def main(argv=None) -> int:
@@ -62,8 +100,21 @@ def main(argv=None) -> int:
     fx.add_argument("pdf")
     fx.add_argument("-o", "--out", required=True, help="путь .lines.json.gz")
     fx.add_argument("--cache", default=".cache")
+    cy = sub.add_parser("cycle", help="сводка по дому: даты узлов цикла, отрезки, сигналы")
+    cy.add_argument("cards", nargs="*", help="номера карточек ЕИСЖС")
+    cy.add_argument("--all", action="store_true", help="все карточки из manifest.jsonl")
+    cy.add_argument("--data", default="data", help="папка данных: manifest.jsonl, *_manual.json, egrz.json, PDF по карточкам")
+    cy.add_argument("--decl-dir", help="готовые JSON деклараций <карточка>_first.json / _last.json (иначе разбор PDF)")
+    cy.add_argument("--scheme", help="файл целевой схемы ИСЦ: цели и отклонения по отрезкам")
+    cy.add_argument("--online", action="store_true", help="запросить ЕГРЗ, если ответа нет в egrz.json")
+    cy.add_argument("--ocr", default="auto", choices=["auto", "never"])
+    cy.add_argument("--cache", default=".cache")
+    cy.add_argument("-o", "--out")
     args = ap.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8")
+
+    if args.cmd == "cycle":
+        return _cycle(args, ap)
 
     if args.cmd == "notice":
         r = parse_notice(args.pdf, ocr=args.ocr, cache_dir=args.cache or None)

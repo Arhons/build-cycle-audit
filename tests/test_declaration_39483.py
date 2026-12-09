@@ -18,6 +18,7 @@ import os
 import pytest
 
 from isc_parser.declaration import parse_declaration
+from pdfs import real_pdf
 from isc_parser.pdftext import EXTRACT_VERSION, extract_lines_cached, load_lines_gz
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -58,7 +59,7 @@ def test_fixture_extract_version(key):
 @pytest.mark.parametrize("key", NAMES)
 def test_fixture_matches_pdf(key):
     pdf = os.path.join(DATA, NAMES[key] + ".pdf")
-    if not os.path.exists(pdf):
+    if not real_pdf(pdf):
         pytest.skip("нет PDF в data/39483 — сверка фикстуры с PDF пропущена")
     lines, meta = _fixture(key)
     assert parse_declaration(pdf, extract_lines_cached(pdf, CACHE))["source"]["sha256"] == meta["sha256"]
