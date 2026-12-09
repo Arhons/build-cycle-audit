@@ -66,6 +66,16 @@ def test_unread_notice_start_falls_back_to_manual():
     assert r["start"]["source"] == "manual" and r["start"]["date"] == "2022-05-24"
 
 
+def test_notice_rns_date_before_number_year_is_typo():
+    """В извещении РНС «…-734-2022» выдано «10.01.2021» — опечатка: берём дату из декларации (51538)."""
+    d = decl(rns="2022-01-10")
+    notice = {"needs_ocr": False, "permit": {"number": "52-RU523030002005001-06/07/734-2022", "issue_date": "2021-01-10"}}
+    r = cycle.house_record("1", MAN, d, d, notice=notice)
+    assert r["rns"]["used"] == "2022-01-10" and r["rns"]["notice"] is None
+    assert not any("РНС переоформлялось" in f for f in r["flags"])
+    assert any("опечатка" in e for e in r["explained"])
+
+
 def test_land_after_rns_is_dropped_and_flagged():
     d = decl(land="2023-01-01")
     r = cycle.house_record("1", MAN, d, d)

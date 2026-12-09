@@ -139,8 +139,15 @@ def milestones(card: str, manifest: dict, decl_first: dict | None, decl_last: di
     start, start_prec, start_to, start_src = _start(notice, nm)
     rnv = dmy_to_iso(" ".join(manifest.get("rnv") or []))
     rns_decl = rns
+    rns_typo = None
     if notice and not notice.get("needs_ocr") and (notice.get("permit") or {}).get("issue_date"):
         rns_notice = notice["permit"]["issue_date"]
+        # год в конце номера РНС («…-734-2022») позже даты выдачи — опечатка в извещении (51538: «выдано 10.01.2021»)
+        num_year = re.search(r"-(\d{4})\s*$", notice["permit"].get("number") or "")
+        if num_year and rns_notice[:4] < num_year.group(1):
+            rns_typo = (f"в извещении РНС № {notice['permit']['number']} датировано {rns_notice} — "
+                        f"раньше года в номере, опечатка; дата из извещения не используется")
+            rns_notice = None
     else:
         rns_notice = dmy_to_iso(nm.get("rns"))
     if rns_notice and (not rns or rns_notice < rns):
@@ -155,7 +162,7 @@ def milestones(card: str, manifest: dict, decl_first: dict | None, decl_last: di
         dev=(manifest.get("group") or manifest.get("dev") or "")[:16],
         objs=len((decl_last or {}).get("objects") or []),
         land=land, land_note=land_note, dev_reg=dev_reg, exp_first=exps[0][1] if exps else None, exp_last=exp_last,
-        n_exp=len(exps), rns=rns, rns_decl=rns_decl, rns_notice=rns_notice, ext=ext,
+        n_exp=len(exps), rns=rns, rns_decl=rns_decl, rns_notice=rns_notice, rns_typo=rns_typo, ext=ext,
         start=start, start_prec=start_prec, start_to=start_to, start_src=start_src,
         first_decl=first_decl, rnv=rnv, q_first=q_first, tu_first=tu[0] if tu else None,
         land_to_rns=days(land, rns), exp_to_rns=days(exp_last, rns), rns_to_start=days(rns, start),
@@ -187,6 +194,8 @@ def house_record(card: str, manifest: dict, decl_first: dict | None, decl_last: 
     nm, gz, eg, c = notice_manual or {}, gpzu or {}, egrz or {}, cadastre or {}
     flags: list[str] = []
     explained: list[str] = []
+    if r["rns_typo"]:
+        explained.append(r["rns_typo"])
 
     land_bad = r["land_to_rns"] is not None and r["land_to_rns"] < 0
     if land_bad:
