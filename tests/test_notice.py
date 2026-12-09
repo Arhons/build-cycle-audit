@@ -232,6 +232,8 @@ def test_real_notices(path):
     if r["needs_ocr"]:
         pytest.skip("скан, нет Tesseract")
     if r["source"]["text_method"] == "text":
+        if not r["is_notice"]:
+            pytest.skip("в карточке не извещение (у 53268 — квитанция стройнадзора о его получении)")
         assert r["permit"] and r["permit"].get("issue_date")
         assert r["start"] and r["start"]["date"]
         return
