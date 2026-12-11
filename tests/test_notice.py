@@ -174,6 +174,13 @@ def test_month_ocr_fixes():
                              ocr=True)["start"]["date"] == "2023-04-01"
 
 
+def test_dot_after_closing_quote():
+    """«08». февраля 2024 — точка после кавычки не сбивает дату до месяца (58772)."""
+    text = "7. Начало строительства, реконструкции Ой «08». февраля 2024 г.\n8. Окончание строительства\n"
+    s = parse_notice_text(text, ocr=True)["start"]
+    assert (s["date"], s["precision"]) == ("2024-02-08", "day")
+
+
 def test_reverse_order_and_other_document():
     """Программа проверок Мосгосстройнадзора вместо извещения: «от ДАТА № НОМЕР», даты извещения нет."""
     text = """УТВЕРЖДАЮ
@@ -225,6 +232,8 @@ def test_real_notices(path):
     if r["needs_ocr"]:
         pytest.skip("скан, нет Tesseract")
     if r["source"]["text_method"] == "text":
+        if not r["is_notice"]:
+            pytest.skip("в карточке не извещение (у 53268 — квитанция стройнадзора о его получении)")
         assert r["permit"] and r["permit"].get("issue_date")
         assert r["start"] and r["start"]["date"]
         return
